@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke Sahnesi</title>
+<link rel="icon" href="/arayuz/karaoke.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a18;
+    --bg2: #1c1240;
+    --text: #f4f2ff;
+    --dim: rgba(244, 242, 255, .38);
+    --fill: #ffd447;
+    --accent: #ff4fa3;
+    --panel: rgba(255, 255, 255, .06);
+    --border: rgba(255, 255, 255, .12);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 60%) fixed, var(--bg);
+    color: var(--text);
+    font-family: "Nunito", system-ui, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+    user-select: none;
+  }
+
+  /* ---------- üst bar */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px;
+  }
+  .logo { font-weight: 900; letter-spacing: .5px; font-size: 18px; }
+  .logo span { color: var(--accent); }
+  select {
+    margin-left: auto; max-width: 60vw;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  select option { background: #1a1530; }
+
+  /* ---------- sahne */
+  #sahne { position: relative; flex: 1; overflow: hidden;
+    mask-image: linear-gradient(transparent 0%, #000 22%, #000 78%, transparent 100%);
+    -webkit-mask-image: linear-gradient(transparent 0%, #000 22%, #000 78%, transparent 100%);
+  }
+  #sozler { position: absolute; left: 0; right: 0; top: 0;
+    transition: transform .55s cubic-bezier(.2, .7, .2, 1); }
+  .satir {
+    text-align: center; padding: 10px 16px;
+    font-size: clamp(26px, 4.6vw, 58px); font-weight: 900; line-height: 1.2;
+    transform: scale(.66); opacity: .32;
+    transition: transform .45s ease, opacity .45s ease;
+  }
+  .satir.yakin { opacity: .55; }
+  .satir.aktif { transform: scale(1); opacity: 1; }
+  .satir.gecti { opacity: .22; }
+  #sozler.ara .satir:not(.yakin) { opacity: .06; }
+  #sozler.ara .satir.yakin { transform: scale(.8); opacity: .7; }
+  .k {
+    --p: 0%;
+    background: linear-gradient(90deg, var(--fill) var(--p), var(--text) var(--p));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .satir.gecti .k { --p: 100%; }
+  .satir.aktif .k { filter: drop-shadow(0 2px 12px rgba(255, 212, 71, .18)); }
+
+  #geri-sayim {
+    position: absolute; left: 50%; top: calc(50% - clamp(46px, 6.5vw, 84px)); transform: translateX(-50%);
+    display: flex; gap: 14px; opacity: 0; transition: opacity .3s;
+  }
+  #geri-sayim.goster { opacity: 1; }
+  #geri-sayim i { width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+    transition: transform .2s, opacity .2s; }
+  #geri-sayim i.sondu { opacity: .15; transform: scale(.6); }
+
+  #baslik-ekrani {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; gap: 10px;
+    transition: opacity .6s; pointer-events: none; padding: 0 16px;
+  }
+  #baslik-ekrani h1 { margin: 0; font-size: clamp(30px, 6vw, 72px); font-weight: 900; }
+  #baslik-ekrani p { margin: 0; color: var(--dim); font-weight: 700; font-size: 18px; }
+  .gizli { opacity: 0 !important; }
+
+  /* ---------- kontroller */
+  footer { padding: 10px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .ilerleme { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums;
+    font-weight: 700; font-size: 14px; color: var(--dim); }
+  input[type=range] { accent-color: var(--accent); cursor: pointer; }
+  #konum { flex: 1; }
+  .kontrol { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 800; cursor: pointer;
+  }
+  button:hover { background: rgba(255, 255, 255, .12); }
+  button:disabled { opacity: .4; cursor: default; }
+  #oynat { width: 56px; height: 56px; border-radius: 50%; font-size: 22px; padding: 0;
+    background: var(--accent); border: none; color: #fff; }
+  #oynat:hover { filter: brightness(1.1); background: var(--accent); }
+  .grup { display: flex; align-items: center; gap: 8px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; padding: 6px 10px;
+    font-size: 13px; font-weight: 700; color: var(--dim); }
+  .grup input { width: 110px; }
+  .grup b { color: var(--text); min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+  .grup button { padding: 2px 8px; }
+  .sag { margin-left: auto; }
+
+  #durum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: var(--dim); font-size: 20px; }
+
+  /* ---------- düzenleme modu */
+  .satir { cursor: pointer; }
+  body.duzenle .satir { opacity: .55; transform: scale(.66); }
+  body.duzenle .satir.aktif { opacity: 1; transform: scale(.85); }
+  body.duzenle .satir.secili { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 12px; opacity: 1; }
+  #duzenle-ac.acik { background: var(--fill); color: #1a1530; border-color: var(--fill); }
+  #duzen-bar {
+    display: none; flex-direction: column; gap: 10px;
+    margin: 0 20px; padding: 12px; border-radius: 14px;
+    background: rgba(255, 79, 163, .08); border: 1px solid rgba(255, 79, 163, .35);
+  }
+  body.duzenle #duzen-bar { display: flex; }
+  .duzen-ust { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: var(--dim); }
+  .duzen-ust b { color: var(--text); font-variant-numeric: tabular-nums; }
+  #duzen-metin { flex: 1; min-width: 200px; background: rgba(0, 0, 0, .3); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 700; font-size: 16px; }
+  #duzen-metin:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .duzen-alt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .duzen-alt label { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
+  #simdi-baslat { background: var(--fill); color: #1a1530; border: none; }
+  #simdi-baslat:hover { background: var(--fill); filter: brightness(1.08); }
+  #kaydet { background: #4ade80; color: #0b2915; border: none; }
+  #kaydet:hover { background: #4ade80; filter: brightness(1.08); }
+  #kaydet:disabled { background: var(--panel); color: var(--dim); }
+  #duzen-durum { font-size: 13px; font-weight: 700; color: var(--dim); }
+  .duzen-ipucu { font-size: 12px; color: var(--dim); font-weight: 600; }
+  .duzen-ipucu kbd { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font: inherit; }
+
+  /* ---------- yeni şarkı paneli */
+  #yeni-ac { background: var(--accent); border: none; color: #fff; }
+  #yeni-ac:hover { background: var(--accent); filter: brightness(1.1); }
+  #panel-arka { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none;
+    transition: opacity .25s; z-index: 10; }
+  #panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); z-index: 11;
+    background: #15102c; border-left: 1px solid var(--border);
+    transform: translateX(100%); transition: transform .3s cubic-bezier(.2, .7, .2, 1);
+    display: flex; flex-direction: column; user-select: text;
+  }
+  body.panel-acik #panel { transform: none; }
+  body.panel-acik #panel-arka { opacity: 1; pointer-events: auto; }
+  .panel-ust { display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .panel-ust h2 { margin: 0; font-size: 20px; font-weight: 900; }
+  .panel-ust button { margin-left: auto; }
+  .panel-govde { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  label { display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 14px; }
+  label small { color: var(--dim); font-weight: 600; }
+  input[type=url], textarea {
+    background: rgba(0, 0, 0, .3); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; font: inherit; font-weight: 600; font-size: 15px;
+  }
+  input[type=url]:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { min-height: 220px; resize: vertical; line-height: 1.45; }
+  #olustur { background: var(--accent); border: none; color: #fff; padding: 12px; font-size: 16px; }
+  #olustur:hover { background: var(--accent); filter: brightness(1.1); }
+  #form-hata { color: #ff8a8a; font-weight: 700; font-size: 14px; min-height: 1em; margin: -6px 0 0; }
+  .isler-baslik { font-weight: 900; font-size: 14px; color: var(--dim); margin-top: 6px; }
+  .is { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .is-ust { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+  .is-ust span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .is-ust button { padding: 4px 10px; font-size: 13px; }
+  .cubuk { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+  .cubuk i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+  .is.calisiyor .cubuk i { animation: nabiz 1.4s ease-in-out infinite; }
+  @keyframes nabiz { 50% { opacity: .55; } }
+  .is.bitti .cubuk i { background: #4ade80; }
+  .is.hata .cubuk i { background: #ff6b6b; }
+  .is-mesaj { color: var(--dim); font-weight: 700; }
+  .is-uyari { color: #ffd447; font-size: 13px; font-weight: 600; }
+  .is-uyari ul { margin: 4px 0 0; padding-left: 18px; }
+  .is-hata { color: #ff8a8a; font-size: 13px; font-weight: 600; word-break: break-word; }
+  .panel-alt { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; }
+  .panel-alt button { margin-left: auto; font-size: 13px; color: var(--dim); }
+  #bos { text-align: center; }
+  #bos p { margin: 0 0 14px; }
+
+  @media (max-width: 640px) {
+    header, footer { padding-left: 16px; padding-right: 16px; }
+    .grup input { width: 80px; }
+    .sag { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🎤 Karaoke<span>Sahnesi</span></div>
+  <select id="liste" aria-label="Şarkı seç"></select>
+  <button id="duzenle-ac" title="Sözleri ve zamanlamayı düzelt">✏️ Düzenle</button>
+  <button id="yeni-ac">＋ Yeni Şarkı</button>
+</header>
+
+<div id="panel-arka"></div>
+<aside id="panel" aria-label="Yeni şarkı oluştur">
+  <div class="panel-ust">
+    <h2>Yeni Şarkı</h2>
+    <button id="panel-kapat" title="Kapat (Esc)">✕</button>
+  </div>
+  <div class="panel-govde">
+    <label>YouTube linki
+      <small>Şarkının orijinal (vokalli) videosu — karaoke versiyonu değil</small>
+      <input id="link" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+    </label>
+    <label>Sözler
+      <small>Google'dan kopyalayıp yapıştırın. [Nakarat], x2 gibi ifadeler otomatik düzeltilir.</small>
+      <textarea id="soz-metni" placeholder="Her satır ayrı satırda olacak şekilde yapıştırın…"></textarea>
+    </label>
+    <button id="olustur">Oluştur</button>
+    <p id="form-hata"></p>
+    <div class="isler-baslik" id="isler-baslik" hidden>İŞLEMLER</div>
+    <div id="isler" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+  <div class="panel-alt">
+    <button id="uygulama-kapat" title="Arka planda çalışan uygulamayı kapatır">⏻ Uygulamayı kapat</button>
+  </div>
+</aside>
+
+<main id="sahne">
+  <div id="sozler"></div>
+  <div id="geri-sayim"><i></i><i></i><i></i></div>
+  <div id="baslik-ekrani"><h1 id="baslik"></h1><p id="alt-baslik"></p></div>
+  <div id="durum">Şarkılar yükleniyor…</div>
+</main>
+
+<div id="duzen-bar">
+  <div class="duzen-ust">
+    <span>Satır <b id="duzen-no">–</b></span>
+    <span>Başlangıç <b id="duzen-zaman">–</b></span>
+    <input id="duzen-metin" type="text" placeholder="Düzenlemek için yukarıdan bir satıra tıklayın" disabled>
+  </div>
+  <div class="duzen-alt">
+    <button id="duzen-eksi" title="Satırı 0.1 sn erkene al" disabled>−0.1s</button>
+    <button id="duzen-arti" title="Satırı 0.1 sn geciktir" disabled>+0.1s</button>
+    <button id="simdi-baslat" title="Satır şu anki zamanda başlasın ve sonraki satıra geç (T)" disabled>⏱ Şu an başlat</button>
+    <label><input id="sonrakiler" type="checkbox"> Sonraki satırları da kaydır</label>
+    <span id="duzen-durum"></span>
+    <button id="geri-al" class="sag" title="Kaydedilmemiş değişiklikleri at" disabled>Geri al</button>
+    <button id="kaydet" disabled>💾 Kaydet</button>
+  </div>
+  <div class="duzen-ipucu">
+    Satıra tıkla → yazısını düzelt veya zamanını kaydır.
+    Hızlı yöntem: şarkıyı çal, satır söylenmeye başladığı an <kbd>T</kbd>'ye bas — sıradaki satıra kendiliğinden geçer.
+  </div>
+</div>
+
+<footer>
+  <div class="ilerleme">
+    <span id="simdi">0:00</span>
+    <input id="konum" type="range" min="0" max="1" step="0.1" value="0" aria-label="Konum">
+    <span id="toplam">0:00</span>
+  </div>
+  <div class="kontrol">
+    <button id="oynat" title="Oynat / Duraklat (Boşluk)" disabled>▶</button>
+    <button id="geri" title="5 sn geri (←)">−5s</button>
+    <button id="ileri" title="5 sn ileri (→)">+5s</button>
+    <div class="grup" title="Müzik sesi">🎵 <input id="muzik-ses" type="range" min="0" max="1" step="0.01" value="1"></div>
+    <div class="grup" id="vokal-grup" title="Orijinal vokali arkadan kısık ver">🎙️ Rehber vokal <input id="vokal-ses" type="range" min="0" max="1" step="0.01" value="0"></div>
+    <div class="grup sag" title="Sözler erken/geç geliyorsa ayarla ( [ ve ] tuşları )">
+      Söz kaydırma <button id="kay-eksi">−</button><b id="kay">0.0s</b><button id="kay-arti">+</button>
+    </div>
+    <button id="tam-ekran" title="Tam ekran (F)">⛶</button>
+  </div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
+
+// ------------------------------------------------------------ LRC
+function lrcCoz(metin) {
+  const satirlar = [], temizle = [];
+  let baslik = "";
+  for (const ham of metin.split(/\r?\n/)) {
+    const ti = ham.match(/^\[ti:(.*)\]$/);
+    if (ti) { baslik = ti[1]; continue; }
+    const m = ham.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+    if (!m) continue;
+    const t = +m[1] * 60 + +m[2], kalan = m[3];
+    const parcalar = [...kalan.matchAll(/<(\d+):(\d+(?:\.\d+)?)>([^<]*)/g)]
+      .map(x => ({ t: +x[1] * 60 + +x[2], yazi: x[3].trim() }));
+    if (parcalar.length) {
+      const kelimeler = [];
+      parcalar.forEach((p, i) => {
+        if (!p.yazi) return;
+        const son = parcalar[i + 1] ? parcalar[i + 1].t : p.t + 0.4;
+        kelimeler.push({ bas: p.t, son: Math.max(son, p.t + 0.05), yazi: p.yazi });
+      });
+      satirlar.push({ bas: t, son: parcalar[parcalar.length - 1].t, kelimeler });
+    } else if (kalan.trim()) {
+      satirlar.push({ bas: t, son: null, kelimeler: [{ bas: t, son: null, yazi: kalan.trim() }], duz: true });
+    } else {
+      temizle.push(t);
+    }
+  }
+  satirlar.sort((a, b) => a.bas - b.bas);
+  // düz (kelime zamanı olmayan) satırlarda bitişi bir sonraki satır belirler
+  satirlar.forEach((s, i) => {
+    if (s.son == null) s.son = satirlar[i + 1] ? satirlar[i + 1].bas : s.bas + 4;
+    if (s.duz) s.kelimeler[0].son = s.son;
+  });
+  return { baslik, satirlar, temizle };
+}
+
+// ------------------------------------------------------------ ses motoru (Web Audio: iki kanal birebir senkron)
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const muzikGain = ctx.createGain(), vokalGain = ctx.createGain();
+muzikGain.connect(ctx.destination); vokalGain.connect(ctx.destination);
+vokalGain.gain.value = 0;
+
+let muzikBuf = null, vokalBuf = null, kaynaklar = [], caliyor = false, basZaman = 0, basKonum = 0, oturum = 0;
+const sure = () => muzikBuf ? muzikBuf.duration : 0;
+const konum = () => caliyor ? Math.min(sure(), ctx.currentTime - basZaman + basKonum) : basKonum;
+
+function kaynaklariDurdur() {
+  kaynaklar.forEach(k => { try { k.stop(); } catch (e) {} });
+  kaynaklar = [];
+}
+function oynat() {
+  if (!muzikBuf) return;
+  ctx.resume();
+  if (basKonum >= sure() - 0.05) basKonum = 0;
+  const benim = ++oturum;
+  basZaman = ctx.currentTime + 0.05;
+  for (const [buf, gain] of [[muzikBuf, muzikGain], [vokalBuf, vokalGain]]) {
+    if (!buf) continue;
+    const k = ctx.createBufferSource();
+    k.buffer = buf; k.connect(gain); k.start(basZaman, basKonum);
+    kaynaklar.push(k);
+  }
+  kaynaklar[0].onended = () => { if (benim === oturum && caliyor) { caliyor = false; basKonum = sure(); dugmeGuncelle(); } };
+  caliyor = true; dugmeGuncelle();
+}
+function duraklat() { basKonum = konum(); caliyor = false; oturum++; kaynaklariDurdur(); dugmeGuncelle(); }
+function git(t) {
+  const devam = caliyor;
+  if (devam) { caliyor = false; oturum++; kaynaklariDurdur(); }
+  basKonum = Math.max(0, Math.min(sure(), t));
+  if (devam) oynat();
+  aktifSatir = -2;  // yeniden hesaplat
+}
+function dugmeGuncelle() { $("oynat").textContent = caliyor ? "❚❚" : "▶"; }
+
+// ------------------------------------------------------------ şarkı yükleme
+let sarkilar = [], lrc = { satirlar: [], temizle: [] }, satirElleri = [], kaydirma = 0, aktifAd = "";
+
+async function sesCoz(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + " yüklenemedi");
+  return ctx.decodeAudioData(await r.arrayBuffer());
+}
+
+let yuklemeNo = 0;
+
+async function sarkiYukle(i) {
+  const s = sarkilar[i];
+  if (!s) return;
+  if (duzen.kirli && !confirm("Kaydedilmemiş düzeltmeler var. Yine de başka şarkıya geçilsin mi?")) {
+    $("liste").value = sarkilar.findIndex(x => x.ad === aktifAd);
+    return;
+  }
+  duzen.kirli = false; duzen.secili = -1; duzenGuncelle();
+  const benim = ++yuklemeNo;  // art arda seçimde sadece son seçilen şarkı yüklensin
+  if (caliyor) duraklat();
+  muzikBuf = vokalBuf = null; basKonum = 0;
+  $("oynat").disabled = true;
+  $("durum").textContent = "Şarkı hazırlanıyor…"; $("durum").classList.remove("gizli");
+  try {
+    const [metin, muzik, vokal] = await Promise.all([
+      fetch(s.lrc).then(r => r.text()),
+      sesCoz(s.karaoke),
+      s.vokal ? sesCoz(s.vokal).catch(() => null) : Promise.resolve(null),
+    ]);
+    if (benim !== yuklemeNo) return;
+    lrc = lrcCoz(metin); muzikBuf = muzik; vokalBuf = vokal;
+  } catch (e) {
+    if (benim === yuklemeNo) $("durum").textContent = "Hata: " + e.message;
+    return;
+  }
+  aktifAd = s.ad;
+  kaydirma = 0;
+  try { kaydirma = +(localStorage.getItem("kaydirma:" + s.ad) || 0); } catch (e) {}
+  $("kay").textContent = kaydirma.toFixed(1) + "s";
+  $("vokal-grup").style.display = vokalBuf ? "" : "none";
+  const [sanatci, ...ad] = (lrc.baslik || s.ad).split(" - ");
+  $("baslik").textContent = ad.length ? ad.join(" - ") : sanatci;
+  $("alt-baslik").textContent = ad.length ? sanatci : "";
+  $("konum").max = sure(); $("toplam").textContent = fmt(sure());
+  sozleriCiz();
+  $("durum").classList.add("gizli");
+  $("oynat").disabled = false;
+}
+
+function sozleriCiz() {
+  const kap = $("sozler");
+  kap.innerHTML = "";
+  satirElleri = lrc.satirlar.map((s, j) => {
+    const d = document.createElement("div");
+    d.className = "satir" + (j === duzen.secili ? " secili" : "");
+    d.onclick = () => satirTikla(j);
+    satirSpanlari(d, s);
+    kap.appendChild(d);
+    return d;
+  });
+  aktifSatir = -2;
+}
+
+// ------------------------------------------------------------ çizim döngüsü
+let aktifSatir = -2;
+
+function durumHesapla(t) {
+  const S = lrc.satirlar;
+  let i = -1;
+  for (let j = 0; j < S.length; j++) if (S[j].bas <= t) i = j;  // düzeltme sonrası sıra bozulsa da çalışsın
+  // aradaki boş satır (enstrümantal) işaretinden sonra ekranı temizle
+  const temiz = i >= 0 && lrc.temizle.some(c => c > S[i].bas && c <= t && (!S[i + 1] || c < S[i + 1].bas));
+  return { aktif: temiz ? -1 : i, siradaki: i + 1 < S.length ? i + 1 : -1, temiz };
+}
+
+function ciz() {
+  const t = konum() + kaydirma;
+  const S = lrc.satirlar;
+  $("simdi").textContent = fmt(konum());
+  if (!konumSurukleniyor) $("konum").value = konum();
+
+  if (S.length) {
+    const { aktif, siradaki } = durumHesapla(t);
+    const odak = aktif >= 0 ? aktif : siradaki;
+    if (aktif !== aktifSatir) {
+      satirElleri.forEach((el, j) => {
+        el.classList.toggle("aktif", j === aktif);
+        el.classList.toggle("gecti", odak >= 0 && j < odak);
+        el.classList.toggle("yakin", j === odak && j !== aktif);
+        if (j !== aktif) el.querySelectorAll(".k").forEach(k => k.style.removeProperty("--p"));
+      });
+      if (odak >= 0) {
+        const el = satirElleri[odak];
+        const y = $("sahne").clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2);
+        $("sozler").style.transform = `translateY(${y}px)`;
+      }
+      aktifSatir = aktif;
+    }
+    // aktif satırda kelime kelime doldur
+    if (aktif >= 0) {
+      const spanlar = satirElleri[aktif].querySelectorAll(".k");
+      S[aktif].kelimeler.forEach((k, j) => {
+        const p = Math.max(0, Math.min(1, (t - k.bas) / (k.son - k.bas)));
+        spanlar[j].style.setProperty("--p", (p * 100).toFixed(1) + "%");
+      });
+    }
+    // geri sayım: bölüm başlamadan önce 3 nokta
+    const sonrakiBas = siradaki >= 0 ? S[siradaki].bas : Infinity;
+    const oncekiSon = aktif >= 0 ? S[aktif].son : (siradaki > 0 ? S[siradaki - 1].son : -Infinity);
+    const kalan = sonrakiBas - t;
+    const bolumBasi = sonrakiBas - oncekiSon > 5;
+    const gs = $("geri-sayim");
+    gs.classList.toggle("goster", aktif < 0 && bolumBasi && kalan > 0 && kalan <= 3.5);
+    $("sozler").classList.toggle("ara", aktif < 0 && bolumBasi);
+    gs.querySelectorAll("i").forEach((d, j) => d.classList.toggle("sondu", kalan <= 3 - j));
+    // başlık ekranı: ilk satıra 4 sn kalana kadar
+    $("baslik-ekrani").classList.toggle("gizli", t > S[0].bas - 4);
+    $("sozler").style.opacity = t > S[0].bas - 4 ? 1 : 0;
+  }
+  requestAnimationFrame(ciz);
+}
+
+// ------------------------------------------------------------ kontroller
+let konumSurukleniyor = false;
+$("oynat").onclick = () => caliyor ? duraklat() : oynat();
+$("geri").onclick = () => git(konum() - 5);
+$("ileri").onclick = () => git(konum() + 5);
+$("konum").addEventListener("input", () => { konumSurukleniyor = true; $("simdi").textContent = fmt(+$("konum").value); });
+$("konum").addEventListener("change", () => { konumSurukleniyor = false; git(+$("konum").value); });
+$("muzik-ses").oninput = e => muzikGain.gain.value = +e.target.value;
+$("vokal-ses").oninput = e => vokalGain.gain.value = +e.target.value;
+function kaydir(d) {
+  kaydirma = Math.round((kaydirma + d) * 10) / 10;
+  $("kay").textContent = kaydirma.toFixed(1) + "s";
+  try { localStorage.setItem("kaydirma:" + aktifAd, kaydirma); } catch (e) {}
+  aktifSatir = -2;
+}
+$("kay-eksi").onclick = () => kaydir(-0.1);
+$("kay-arti").onclick = () => kaydir(0.1);
+$("tam-ekran").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("liste").onchange = e => sarkiYukle(+e.target.value);
+window.addEventListener("resize", () => aktifSatir = -2);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") return panelKapat();
+  if (["SELECT", "INPUT", "TEXTAREA", "BUTTON"].includes(e.target.tagName) && e.code === "Space") return;
+  if (["INPUT", "TEXTAREA"].includes(e.target.tagName) || document.body.classList.contains("panel-acik")) return;
+  if (e.code === "Space") { e.preventDefault(); $("oynat").click(); }
+  else if (e.key === "ArrowLeft") git(konum() - 5);
+  else if (e.key === "ArrowRight") git(konum() + 5);
+  else if (e.key === "[") kaydir(-0.1);
+  else if (e.key === "]") kaydir(0.1);
+  else if (e.key.toLowerCase() === "f") $("tam-ekran").click();
+  else if (e.key.toLowerCase() === "t" && duzenModu()) $("simdi-baslat").click();
+});
+
+// ------------------------------------------------------------ düzenleme modu
+const duzen = { secili: -1, kirli: false };
+const duzenModu = () => document.body.classList.contains("duzenle");
+
+function lrcZaman(s) {
+  const cs = Math.round(Math.max(0, s) * 100);
+  return `${String(Math.floor(cs / 6000)).padStart(2, "0")}:${String(Math.floor(cs / 100) % 60).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
+}
+
+function lrcYaz() {
+  const olaylar = lrc.satirlar.map(s => [s.bas, `[${lrcZaman(s.bas)}]` + (s.duz
+    ? s.kelimeler[0].yazi
+    : s.kelimeler.map(k => `<${lrcZaman(k.bas)}>${k.yazi}`).join(" ") + ` <${lrcZaman(s.son)}>`)]);
+  lrc.temizle.forEach(c => olaylar.push([c, `[${lrcZaman(c)}]`]));
+  olaylar.sort((a, b) => a[0] - b[0]);
+  return [`[ti:${lrc.baslik}]`, "[by:karaoke-otomasyon]", "", ...olaylar.map(o => o[1])].join("\n") + "\n";
+}
+
+function satirSpanlari(d, s) {
+  d.textContent = "";
+  s.kelimeler.forEach((k, i) => {
+    const sp = document.createElement("span");
+    sp.className = "k"; sp.textContent = k.yazi;
+    d.appendChild(sp);
+    if (i < s.kelimeler.length - 1) d.appendChild(document.createTextNode(" "));
+  });
+}
+
+function duzenGuncelle() {
+  const s = lrc.satirlar[duzen.secili];
+  $("duzen-no").textContent = s ? `${duzen.secili + 1} / ${lrc.satirlar.length}` : "–";
+  $("duzen-zaman").textContent = s ? lrcZaman(s.bas) : "–";
+  if (document.activeElement !== $("duzen-metin")) $("duzen-metin").value = s ? s.kelimeler.map(k => k.yazi).join(" ") : "";
+  ["duzen-metin", "duzen-eksi", "duzen-arti", "simdi-baslat"].forEach(id => $(id).disabled = !s);
+  $("kaydet").disabled = $("geri-al").disabled = !duzen.kirli;
+  if (duzen.kirli) $("duzen-durum").textContent = "Kaydedilmemiş değişiklik var";
+}
+
+function satirSec(j) {
+  duzen.secili = j;
+  satirElleri.forEach((el, k) => el.classList.toggle("secili", k === j));
+  duzenGuncelle();
+}
+
+function satirTikla(j) {
+  const s = lrc.satirlar[j];
+  if (!duzenModu()) return git(s.bas - kaydirma - 0.3);  // normal modda: o satıra atla
+  satirSec(j);
+  git(s.bas - kaydirma - 2);  // satırı dinlemek için 2 sn öncesinden çal
+}
+
+function satirKaydir(j, d) {
+  const S = lrc.satirlar;
+  const eskiBas = S[j].bas, sonrakiBas = S[j + 1] ? S[j + 1].bas : Infinity;
+  const hepsi = $("sonrakiler").checked;
+  d = Math.max(d, -eskiBas);
+  for (let k = j; k < (hepsi ? S.length : j + 1); k++) {
+    S[k].bas += d; S[k].son += d;
+    S[k].kelimeler.forEach(w => { w.bas += d; if (w.son != null) w.son += d; });
+  }
+  // satırın arkasındaki "ekranı temizle" işareti de satırla birlikte kaysın
+  lrc.temizle = lrc.temizle.map(c => (c > eskiBas && (hepsi || c < sonrakiBas)) ? c + d : c);
+  duzen.kirli = true; aktifSatir = -2;
+  duzenGuncelle();
+}
+
+function metinUygula(j, metin) {
+  const s = lrc.satirlar[j];
+  const yeni = metin.trim().split(/\s+/).filter(Boolean);
+  if (!yeni.length) return;
+  if (s.duz) {
+    s.kelimeler[0].yazi = yeni.join(" ");
+  } else if (yeni.length === s.kelimeler.length) {
+    yeni.forEach((y, i) => s.kelimeler[i].yazi = y);
+  } else {
+    // kelime sayısı değişti: satır süresini kelimelere eşit dağıt
+    const adim = (s.son - s.bas) / yeni.length;
+    s.kelimeler = yeni.map((y, i) => ({ yazi: y, bas: s.bas + i * adim, son: s.bas + (i + 1) * adim }));
+  }
+  satirSpanlari(satirElleri[j], s);
+  duzen.kirli = true; aktifSatir = -2;
+  duzenGuncelle();
+}
+
+async function geriAl() {
+  const s = sarkilar.find(x => x.ad === aktifAd);
+  if (!s) return;
+  lrc = lrcCoz(await fetch(s.lrc).then(r => r.text()));
+  duzen.kirli = false;
+  sozleriCiz(); duzenGuncelle();
+  $("duzen-durum").textContent = "Değişiklikler geri alındı";
+}
+
+$("duzenle-ac").onclick = async () => {
+  if (duzenModu() && duzen.kirli) {
+    if (!confirm("Kaydedilmemiş düzeltmeler var. Kaydetmeden çıkılsın mı?")) return;
+    await geriAl();
+  }
+  document.body.classList.toggle("duzenle");
+  $("duzenle-ac").classList.toggle("acik", duzenModu());
+  $("duzen-durum").textContent = "";
+  satirSec(-1);
+  aktifSatir = -2;
+};
+$("duzen-metin").addEventListener("input", e => duzen.secili >= 0 && metinUygula(duzen.secili, e.target.value));
+$("duzen-metin").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+$("duzen-eksi").onclick = () => satirKaydir(duzen.secili, -0.1);
+$("duzen-arti").onclick = () => satirKaydir(duzen.secili, 0.1);
+$("simdi-baslat").onclick = () => {
+  const j = duzen.secili;
+  if (j < 0) return;
+  satirKaydir(j, konum() + kaydirma - lrc.satirlar[j].bas);
+  if (j + 1 < lrc.satirlar.length) satirSec(j + 1);  // T ile art arda işaretlemek için
+};
+$("geri-al").onclick = geriAl;
+$("kaydet").onclick = async () => {
+  $("kaydet").disabled = true;
+  const r = await fetch("/api/kaydet", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ad: aktifAd, lrc: lrcYaz() }),
+  }).catch(() => null);
+  const veri = r ? await r.json() : { hata: "Uygulamaya ulaşılamadı" };
+  if (!r || !r.ok) { $("duzen-durum").textContent = "Kaydedilemedi: " + veri.hata; $("kaydet").disabled = false; return; }
+  duzen.kirli = false; duzenGuncelle();
+  $("duzen-durum").textContent = "Kaydedildi ✓";
+};
+window.addEventListener("beforeunload", e => { if (duzen.kirli) e.preventDefault(); });
+
+// ------------------------------------------------------------ yeni şarkı paneli
+const panelAc = () => { document.body.classList.add("panel-acik"); setTimeout(() => $("link").focus(), 250); };
+const panelKapat = () => document.body.classList.remove("panel-acik");
+$("yeni-ac").onclick = panelAc;
+$("panel-kapat").onclick = panelKapat;
+$("panel-arka").onclick = panelKapat;
+
+$("olustur").onclick = async () => {
+  $("form-hata").textContent = "";
+  const r = await fetch("/api/olustur", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ link: $("link").value, sozler: $("soz-metni").value }),
+  }).catch(() => null);
+  if (!r) return $("form-hata").textContent = "Uygulamaya ulaşılamadı.";
+  const veri = await r.json();
+  if (!r.ok) return $("form-hata").textContent = veri.hata;
+  $("link").value = ""; $("soz-metni").value = "";
+  isleriYenile();
+};
+
+$("uygulama-kapat").onclick = async () => {
+  if (!confirm("Uygulama kapatılsın mı? İşlenmekte olan şarkı varsa yarıda kalır.")) return;
+  await fetch("/api/kapat", { method: "POST" }).catch(() => {});
+  document.body.innerHTML = '<div style="margin:auto;font-weight:800;font-size:20px;opacity:.7">Uygulama kapatıldı. Bu sekmeyi kapatabilirsiniz.</div>';
+};
+
+const ADIMLAR = ["Ses indiriliyor", "Vokal ayrılıyor", "Sözler hizalanıyor", "Dosyalar yazılıyor", "Hazır"];
+let bilinenBitenler = null, isZamanlayici = null;
+
+async function isleriYenile() {
+  const liste = await fetch("/api/isler").then(r => r.json()).catch(() => null);
+  if (!liste) return;
+  $("isler-baslik").hidden = !liste.length;
+  const kap = $("isler");
+  kap.innerHTML = "";
+  for (const is of liste) {
+    const d = document.createElement("div");
+    d.className = "is " + is.durum;
+    const yuzde = is.durum === "bitti" ? 100 : is.durum === "sirada" ? 2 : Math.max(8, is.adim * 25 + 8);
+    const baslik = is.ad || is.link.replace(/^https?:\/\/(www\.)?/, "");
+    const mesaj = is.durum === "calisiyor" ? `${is.adim + 1}/4 · ${ADIMLAR[is.adim]}…` : is.mesaj;
+    d.innerHTML = `
+      <div class="is-ust"><span></span>${is.durum === "bitti" ? '<button>▶ Çal</button>' : ""}</div>
+      <div class="cubuk"><i style="width:${yuzde}%"></i></div>
+      <div class="is-mesaj"></div>`;
+    d.querySelector(".is-ust span").textContent = baslik;
+    d.querySelector(".is-mesaj").textContent = mesaj;
+    if (is.durum === "bitti") {
+      d.querySelector("button").onclick = () => { panelKapat(); sarkiSec(is.ad); };
+      if (is.uyarilar.length) {
+        const u = document.createElement("div");
+        u.className = "is-uyari";
+        u.textContent = "Kontrol etmeniz önerilen satırlar:";
+        const ul = document.createElement("ul");
+        is.uyarilar.forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+        u.appendChild(ul); d.appendChild(u);
+      }
+    }
+    if (is.durum === "hata" && is.hata) {
+      const h = document.createElement("div");
+      h.className = "is-hata"; h.textContent = is.hata; d.appendChild(h);
+    }
+    kap.appendChild(d);
+  }
+  // yeni biten şarkı varsa listeyi güncelle
+  const bitenler = liste.filter(i => i.durum === "bitti").map(i => i.id).join();
+  if (bilinenBitenler !== null && bitenler !== bilinenBitenler) await listeYenile();
+  bilinenBitenler = bitenler;
+  const devam = liste.some(i => i.durum === "sirada" || i.durum === "calisiyor");
+  clearTimeout(isZamanlayici);
+  if (devam) isZamanlayici = setTimeout(isleriYenile, 1500);
+}
+
+async function listeYenile() {
+  const secili = aktifAd;
+  sarkilar = await fetch("/api/sarkilar").then(r => r.json());
+  $("liste").innerHTML = sarkilar.map((s, i) => `<option value="${i}"></option>`).join("");
+  [...$("liste").options].forEach((o, i) => o.textContent = sarkilar[i].ad);
+  const i = sarkilar.findIndex(s => s.ad === secili);
+  if (i >= 0) $("liste").value = i;
+  if (!sarkilar.length) {
+    $("durum").innerHTML = '<div id="bos"><p>Henüz şarkı yok.</p><button onclick="panelAc()">＋ İlk şarkıyı oluştur</button></div>';
+    $("durum").classList.remove("gizli");
+  } else if (!muzikBuf) {
+    sarkiYukle(0);
+  }
+}
+
+function sarkiSec(ad) {
+  const i = sarkilar.findIndex(s => s.ad === ad);
+  if (i < 0) return;
+  $("liste").value = i;
+  sarkiYukle(i);
+}
+
+// ------------------------------------------------------------ başlat
+(async () => {
+  requestAnimationFrame(ciz);
+  try {
+    await listeYenile();
+  } catch (e) { $("durum").textContent = "Uygulamaya ulaşılamadı. Masaüstündeki Karaoke kısayolunu açın."; return; }
+  isleriYenile();
+})();
+</script>
+</body>
+</html>

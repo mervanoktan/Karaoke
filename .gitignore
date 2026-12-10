@@ -1,0 +1,17 @@
+# Python ortamı
+.venv/
+__pycache__/
+*.pyc
+
+# Üretilen şarkılar (telifli ses ve söz içerir)
+cikti/
+sozler*.txt
+*.mp3
+*.wav
+*.lrc
+
+# Editör / yerel ayarlar
+.claude/
+.vscode/
+.idea/
+*.yedek

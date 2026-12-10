@@ -1,0 +1,9 @@
+# PyTorch ayrıca kurulur (ekran kartı / CUDA sürümüne göre) — bkz. README veya kurulum.bat
+#   NVIDIA ekran kartı: pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+#   Ekran kartı yok:    pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+
+demucs==4.1.0           # vokal / enstrümantal ayırma
+stable-ts==2.19.1       # Whisper tabanlı yazıya dökme + hizalama
+openai-whisper==20250625
+yt-dlp                  # YouTube'dan ses indirme (sık güncellendiği için sürüm sabitlenmedi)
+soundfile==0.14.0
