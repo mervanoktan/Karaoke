@@ -623,7 +623,23 @@ $("duzen-arti").onclick = () => satirKaydir(duzen.secili, 0.1);
 $("simdi-baslat").onclick = () => {
   const j = duzen.secili;
   if (j < 0) return;
-  satirKaydir(j, konum() + kaydirma - lrc.satirlar[j].bas);
+  const simdi = konum() + kaydirma;
+  // önceki satır sıkışmışsa (kelimeleri anında boyanıyorsa) süresini bu ana kadar aç
+  const onceki = lrc.satirlar[j - 1];
+  if (onceki && !onceki.duz) {
+    const harf = onceki.kelimeler.map(k => k.yazi).join(" ").length;
+    const hedefSon = Math.min(simdi - 0.15, onceki.bas + 0.12 * harf);
+    if (onceki.son - onceki.bas < 0.05 * harf && hedefSon > onceki.son) {
+      const oran = (hedefSon - onceki.bas) / Math.max(onceki.son - onceki.bas, 0.01);
+      const adim = (hedefSon - onceki.bas) / onceki.kelimeler.length;
+      onceki.kelimeler.forEach((k, i) => {
+        k.bas = onceki.son > onceki.bas ? onceki.bas + (k.bas - onceki.bas) * oran : onceki.bas + i * adim;
+        k.son = k.son != null && onceki.son > onceki.bas ? onceki.bas + (k.son - onceki.bas) * oran : onceki.bas + (i + 1) * adim;
+      });
+      onceki.son = hedefSon;
+    }
+  }
+  satirKaydir(j, simdi - lrc.satirlar[j].bas);
   if (j + 1 < lrc.satirlar.length) satirSec(j + 1);  // T ile art arda işaretlemek için
 };
 $("geri-al").onclick = geriAl;

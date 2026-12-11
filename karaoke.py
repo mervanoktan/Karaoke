@@ -149,7 +149,9 @@ def hizala(vokal: Path, satirlar: list[str], dil: str, model_adi: str) -> list[d
     model = stable_whisper.load_model(model_adi, device=cihaz)
 
     # a) dinle
-    dokum = model.transcribe(str(vokal), language=dil, verbose=None)
+    # condition_on_previous_text=False: açıkken Whisper art arda tekrarlanan
+    # satırları "zaten yazdım" deyip atlıyor ve tekrarlı bölümlerde döngüye girebiliyor
+    dokum = model.transcribe(str(vokal), language=dil, verbose=None, condition_on_previous_text=False)
     duyulan = [w for s in dokum.segments for w in (s.words or []) if normalize(w.word)]
 
     # b) eşleştir
@@ -180,23 +182,13 @@ def hizala(vokal: Path, satirlar: list[str], dil: str, model_adi: str) -> list[d
             continue
         satir_ici_doldur(kelimeler)
 
-    ses = None
+    import whisper
+    ses = whisper.load_audio(str(vokal))
     for blok in eksik_bloklar:
         sol = satir_sonu(sonuc[blok[0] - 1]) if blok[0] > 0 else 0.0
         sag = satir_basi(sonuc[blok[-1] + 1]) if blok[-1] + 1 < len(sonuc) else sure + 5
-        if sag - sol > 1.5:
-            import whisper
-            if ses is None:
-                ses = whisper.load_audio(str(vokal))
-            parca = ses[int(sol * 16000): int(sag * 16000)]
-            metin = "\n".join(satirlar[i] for i in blok)
-            r = model.align(parca, metin, language=dil, original_split=True)
-            segmentler = [s for s in r.segments if s.text.strip()]
-            if len(segmentler) == len(blok):
-                for si, seg in zip(blok, segmentler):
-                    for k, w in zip(sonuc[si]["kelimeler"], seg.words):
-                        k["bas"], k["son"] = sol + w.start, sol + w.end
-                continue
+        if sag - sol > 1.5 and bolgeye_hizala(model, ses, sol, sag, blok, sonuc, dil):
+            continue
         # son çare: boşluğu eşit böl
         adim = (sag - sol) / len(blok)
         for n, si in enumerate(blok):
@@ -204,6 +196,13 @@ def hizala(vokal: Path, satirlar: list[str], dil: str, model_adi: str) -> list[d
             kelimeler[0]["bas"] = sol + n * adim
             kelimeler[-1]["son"] = sol + (n + 1) * adim - 0.2
             satir_ici_doldur(kelimeler)
+
+    # d) Whisper'ın yuttuğu tekrarlar: sıkışmış veya arkasında "sözsüz ama sesli"
+    #    boşluk kalan bölümleri kendi aralığında yeniden hizala
+    try:
+        bolumleri_kontrol_et(model, ses, sonuc, dil)
+    except Exception as e:  # noqa: BLE001 — bu adım başarısız olursa ilk sonuç korunur
+        print(f"   (bölüm kontrolü atlandı: {e})")
 
     # satırlar geriye gitmesin
     onceki = 0.0
@@ -213,6 +212,85 @@ def hizala(vokal: Path, satirlar: list[str], dil: str, model_adi: str) -> list[d
             k["son"] = max(k["son"], k["bas"])
             onceki = k["bas"]
     return sonuc
+
+
+ORNEKLEME = 16000  # whisper.load_audio örnekleme hızı
+
+
+def bolgeye_hizala(model, ses, sol: float, sag: float, blok: list[int], sonuc: list[dict], dil: str) -> bool:
+    """Verilen satırları sadece [sol, sag] aralığındaki seste yerleştirir. Başarılıysa True."""
+    parca = ses[int(max(sol, 0) * ORNEKLEME): int(sag * ORNEKLEME)]
+    metin = "\n".join(sonuc[i]["metin"] for i in blok)
+    r = model.align(parca, metin, language=dil, original_split=True)
+    segmentler = [s for s in r.segments if s.text.strip()]
+    if len(segmentler) != len(blok):
+        return False
+    for si, seg in zip(blok, segmentler):
+        kelimeler = sonuc[si]["kelimeler"]
+        if seg.words and len(seg.words) == len(kelimeler):
+            for k, w in zip(kelimeler, seg.words):
+                k["bas"], k["son"] = sol + w.start, sol + w.end
+        else:  # kelime sayısı tutmadı: satır süresini eşit dağıt
+            adim = (seg.end - seg.start) / len(kelimeler)
+            for n, k in enumerate(kelimeler):
+                k["bas"], k["son"] = sol + seg.start + n * adim, sol + seg.start + (n + 1) * adim
+    return True
+
+
+def bolumleri_kontrol_et(model, ses, sonuc: list[dict], dil: str, ara: float = 4.0):
+    """
+    Whisper art arda tekrarlanan satırları bazen hiç duymuyor; o zaman tekrar satırları
+    komşularının arasına sıkışıyor ve bölümden sonra "söz yok ama şarkı var" bir boşluk kalıyor.
+    Böyle bölümleri, bir sonraki bölüme kadar olan aralıkta yeniden hizalar.
+    """
+    import copy
+    import numpy as np
+
+    toplam = len(ses) / ORNEKLEME
+
+    def enerji(a: float, b: float) -> float:
+        p = ses[int(max(a, 0) * ORNEKLEME): int(max(b, 0) * ORNEKLEME)]
+        return float(np.sqrt(np.mean(p ** 2))) if len(p) else 0.0
+
+    def gorunme_suresi(i: int) -> float:
+        sonraki = satir_basi(sonuc[i + 1]) if i + 1 < len(sonuc) else satir_sonu(sonuc[i])
+        return max(sonraki, satir_sonu(sonuc[i])) - satir_basi(sonuc[i])
+
+    def sikisik(i: int) -> bool:  # ~20 harf/sn'den hızlı söylenmez
+        return gorunme_suresi(i) < max(0.8, 0.05 * len(sonuc[i]["metin"]))
+
+    sarkili = [enerji(satir_basi(s), satir_sonu(s)) for s in sonuc if satir_sonu(s) - satir_basi(s) > 1]
+    if not sarkili:
+        return
+    esik = 0.35 * float(np.median(sarkili))
+
+    bolumler = [[0]]
+    for i in range(1, len(sonuc)):
+        if satir_basi(sonuc[i]) - satir_sonu(sonuc[i - 1]) > ara:
+            bolumler.append([i])
+        else:
+            bolumler[-1].append(i)
+
+    duzeltilen = 0
+    for n, blok in enumerate(bolumler):
+        sol = max(satir_basi(sonuc[blok[0]]) - 0.5, 0.0)
+        sag = satir_basi(sonuc[bolumler[n + 1][0]]) - 0.3 if n + 1 < len(bolumler) else toplam
+        bosluk = satir_sonu(sonuc[blok[-1]]) + 0.5
+        sesli_sn = 0.5 * sum(1 for t in np.arange(bosluk, sag - 0.5, 0.5) if enerji(t, t + 0.5) > esik)
+        onceki_sikisik = sum(sikisik(i) for i in blok)
+        if not (onceki_sikisik or sesli_sn >= 3):
+            continue
+
+        yedek = copy.deepcopy([sonuc[i]["kelimeler"] for i in blok])
+        basarili = bolgeye_hizala(model, ses, sol, sag, blok, sonuc, dil)
+        baslar = [satir_basi(sonuc[i]) for i in blok]
+        if basarili and baslar == sorted(baslar) and sum(sikisik(i) for i in blok) <= onceki_sikisik:
+            duzeltilen += 1
+        else:  # sonuç daha iyi değilse eski haline dön
+            for i, k in zip(blok, yedek):
+                sonuc[i]["kelimeler"] = k
+    if duzeltilen:
+        print(f"   {duzeltilen} bölüm yeniden hizalandı (tekrar / sıkışma düzeltmesi)")
 
 
 def satir_basi(satir: dict) -> float:
