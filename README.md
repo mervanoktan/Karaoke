@@ -173,6 +173,17 @@ Birden fazla şarkı art arda gönderilebilir, sırayla işlenir. Uygulamayı ka
 
 Çıktılar `cikti/<Sanatçı - Şarkı>/` klasörüne yazılır.
 
+### Google Colab ile (kurulumsuz, ücretsiz GPU)
+[![Colab'da aç](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mervanoktan/Karaoke/blob/main/karaoke_colab.ipynb)
+
+Bilgisayarda kurulum yapmadan veya ekran kartı belleği yetmediğinde [`karaoke_colab.ipynb`](karaoke_colab.ipynb) defteri kullanılabilir. Colab'ın ücretsiz **T4 GPU**'sunda (16 GB) çalışır, kodu bu depodan çeker.
+
+1. Yukarıdaki butonla açın → **Çalışma zamanı → Çalışma zamanı türünü değiştir → T4 GPU** (TPU değil; Demucs ve Whisper NVIDIA/CUDA için yazılmıştır)
+2. Hücreleri sırayla çalıştırın: kurulum → link/mp3 → sözler → oluştur → indir
+3. İnen zip'teki klasörü `cikti/` içine kopyalayınca şarkı masaüstü uygulamasında görünür
+
+> Colab, Google sunucularında çalıştığı için YouTube indirmeleri bazen engellenir. Bu durumda defterdeki **mp3_yukle** seçeneğiyle şarkı bilgisayardan yüklenir.
+
 ## 6. Proje Yapısı
 
 ```
@@ -184,6 +195,7 @@ karaoke_otomasyon/
 │   ├── karaoke.ico     # Masaüstü simgesi
 │   └── karaoke.png
 ├── kurulum.bat         # Tek tıkla kurulum + masaüstü kısayolu
+├── karaoke_colab.ipynb # Google Colab (ücretsiz GPU) defteri
 ├── requirements.txt
 └── cikti/              # Üretilen şarkılar (git'e eklenmez)
 ```
