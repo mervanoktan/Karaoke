@@ -45,6 +45,10 @@ def sarkilari_listele() -> list[dict]:
         return sarkilar
     klasorler = [k for k in CIKTI.iterdir() if k.is_dir() and not k.name.startswith("_")]
     for klasor in sorted(klasorler, key=lambda k: k.stat().st_mtime, reverse=True):
+        # Colab zip'i Windows'ta "Tümünü ayıkla" ile açılınca klasör iç içe oluyor
+        ic = klasor / klasor.name
+        if not any(klasor.glob("*.lrc")) and ic.is_dir():
+            klasor = ic
         lrc = next(klasor.glob("*.lrc"), None)
         karaoke = next(klasor.glob("*(karaoke).mp3"), None)
         if not (lrc and karaoke):
@@ -174,7 +178,7 @@ class Isleyici(SimpleHTTPRequestHandler):
             lrc_metni = veri.get("lrc") or ""
             if klasor.parent != CIKTI.resolve() or not klasor.is_dir():
                 return self.json_gonder({"hata": "Şarkı bulunamadı"}, 404)
-            lrc = next(klasor.glob("*.lrc"), None)
+            lrc = next(klasor.glob("*.lrc"), None) or next((klasor / klasor.name).glob("*.lrc"), None)
             if not lrc or "[" not in lrc_metni:
                 return self.json_gonder({"hata": "Geçersiz LRC"}, 400)
             yedek = lrc.with_suffix(".lrc.yedek")
