@@ -73,7 +73,7 @@ def sozleri_temizle(metin: str) -> list[str]:
     satirlar = []
     for satir in metin.splitlines():
         satir = satir.strip()
-        if not satir or ETIKET.match(satir):
+        if not satir or ETIKET.match(satir) or not re.search(r"\w", satir):  # ♪, ..., --- gibi satırlar
             continue
         tekrar = 1
         m = TEKRAR.search(satir)
